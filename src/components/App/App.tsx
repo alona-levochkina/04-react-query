@@ -1,57 +1,68 @@
-import { useState } from "react";
-import { Toaster } from "react-hot-toast";
-import toast from "react-hot-toast";
+import { useState, useEffect } from "react";
+import ReactPaginate from "react-paginate";
+import { Toaster, toast } from "react-hot-toast";
+
 import SearchBar from "../SearchBar/SearchBar";
 import MovieGrid from "../MovieGrid/MovieGrid";
 import Loader from "../Loader/Loader";
 import ErrorMessage from "../ErrorMessage/ErrorMessage";
 import MovieModal from "../MovieModal/MovieModal";
-import { fetchMovie } from "../../services/movieService";
+
 import type { Movie } from "../../types/movie";
+import useMovieSearch from "../hooks/useMovieSearch";
+
+import css from "./App.module.css";
 
 interface AppState {
-  movies: Movie[];
-  isLoading: boolean;
-  error: boolean;
+  query: string;
+  page: number;
   selectedMovie: Movie | null;
 }
 
 const App = () => {
   const [state, setState] = useState<AppState>({
-    movies: [],
-    isLoading: false,
-    error: false,
+    query: "",
+    page: 1,
     selectedMovie: null,
   });
 
-  const handleSearch = async (query: string) => {
+  const { movies, totalPages, error, isLoading, isSuccess } = useMovieSearch(
+    state.query,
+    state.page
+  );
+
+  useEffect(() => {
+    if (isSuccess && movies.length === 0 && state.query) {
+      toast.error("No movies found for your request!!!");
+    }
+  }, [movies, isSuccess, state.query]);
+
+  useEffect(() => {
+    if (error) {
+      toast.error("Something went wrong. Please try again!");
+    }
+  }, [error]);
+
+  const handleSearch = (query: string) => {
+    if (!query.trim()) {
+      toast.error("Please, enter your search query!");
+      return;
+    }
+
     setState((prev) => ({
       ...prev,
-      isLoading: true,
-      error: false,
-      movies: [],
+      query: query.trim(),
+      page: 1,
+    }));
+  };
+
+  const setPage = (newPage: number) => {
+    setState((prev) => ({
+      ...prev,
+      page: newPage,
     }));
 
-    try {
-      const movies = await fetchMovie(query);
-
-      if (movies.length === 0) {
-        toast.error("No movies found for your request.");
-      }
-
-      setState((prev) => ({
-        ...prev,
-        movies,
-        isLoading: false,
-      }));
-    } catch (error) {
-      console.error("Error fetching movies:", error);
-      setState((prev) => ({
-        ...prev,
-        error: true,
-        isLoading: false,
-      }));
-    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleMovieSelect = (movie: Movie) => {
@@ -68,7 +79,7 @@ const App = () => {
     }));
   };
 
-  const { movies, isLoading, error, selectedMovie } = state;
+  const { page, selectedMovie } = state;
 
   return (
     <div>
@@ -76,11 +87,24 @@ const App = () => {
 
       <main>
         {isLoading && <Loader />}
-
         {error && <ErrorMessage />}
-
-        {!isLoading && !error && movies.length > 0 && (
-          <MovieGrid movies={movies} onSelect={handleMovieSelect} />
+        {movies.length > 0 && (
+          <>
+            <MovieGrid movies={movies} onSelect={handleMovieSelect} />
+            {totalPages > 1 && (
+              <ReactPaginate
+                pageCount={totalPages}
+                pageRangeDisplayed={5}
+                marginPagesDisplayed={1}
+                onPageChange={({ selected }) => setPage(selected + 1)}
+                forcePage={page - 1}
+                containerClassName={css.pagination}
+                activeClassName={css.active}
+                nextLabel="→"
+                previousLabel="←"
+              />
+            )}
+          </>
         )}
 
         {selectedMovie && (

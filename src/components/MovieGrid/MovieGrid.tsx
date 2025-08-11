@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Movie } from "../../types/movie";
 import css from "./MovieGrid.module.css";
 
@@ -13,35 +14,53 @@ const MovieGrid = ({ movies, onSelect }: MovieGridProps) => {
 
   const getImageUrl = (posterPath: string | null) => {
     if (!posterPath) {
-      return "https://via.placeholder.com/500x750?text=No+Image";
+      return " ";
     }
     return `https://image.tmdb.org/t/p/w500${posterPath}`;
+  };
+  const [failedImages, setFailedImages] = useState<Set<number>>(new Set());
+
+  const handleImageError = (movieId: number) => {
+    setFailedImages((prev) => new Set(prev).add(movieId));
+  };
+
+  const handleImageLoad = (movieId: number) => {
+    setFailedImages((prev) => {
+      const newSet = new Set(prev);
+      newSet.delete(movieId);
+      return newSet;
+    });
   };
 
   return (
     <ul className={css.grid}>
-      {movies.map((movie) => (
-        <li key={movie.id}>
-          <div
-            className={css.card}
-            onClick={() => handleCardClick(movie)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                handleCardClick(movie);
-              }
-            }}>
-            <img
-              className={css.image}
-              src={getImageUrl(movie.poster_path)}
-              alt={movie.title}
-              loading="lazy"
-            />
-            <h2 className={css.title}>{movie.title}</h2>
-          </div>
-        </li>
-      ))}
+      {movies
+        .filter((movie) => !failedImages.has(movie.id))
+        .map((movie) => (
+          <li key={movie.id}>
+            <div
+              className={css.card}
+              onClick={() => handleCardClick(movie)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  handleCardClick(movie);
+                }
+              }}>
+              <img
+                className={css.image}
+                src={getImageUrl(movie.poster_path)}
+                alt={movie.title}
+                loading="lazy"
+                onError={() => handleImageError(movie.id)}
+                onLoad={() => handleImageLoad(movie.id)}
+              />
+
+              <h2 className={css.title}>{movie.title}</h2>
+            </div>
+          </li>
+        ))}
     </ul>
   );
 };
